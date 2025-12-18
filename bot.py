@@ -8,7 +8,6 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     level=logging.INFO
 )
-logger = logging.getLogger(__name__)
 
 # Токен вашего бота (замените на свой)
 TOKEN = "8408686411:AAHLX0O6ArWmJxVYOLJHvX6uYhEoDLmkR8c"
@@ -80,9 +79,47 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     await update.message.reply_text(help_text, parse_mode='Markdown')
 
+# Обработчик текстовых сообщений
+async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    text = update.message.text
+    user_id = update.effective_user.id
+    
+    if text == "🔢 Погадать на цифре":
+        await update.message.reply_text("Введите цифру от 0 до 9:")
+        return
+    
+    elif text == "🎲 Случайное число":
+        number = random.randint(0, 9)
+        await send_prediction(update, number, "случайное")
+        return
+    
+    elif text == "📊 Анализ числа":
+        await update.message.reply_text("Введите число для подробного анализа (от 0 до 999):")
+        return
+    
+    elif text == "🌟 Особые числа":
+        special_info = "🌟 *Особые числа:*\n\n"
+        for num, desc in special_numbers.items():
+            special_info += f"*{num}*: {desc}\n\n"
+        special_info += "Эти числа считаются особенно сильными и несут особые вибрации."
+        await update.message.reply_text(special_info, parse_mode='Markdown')
+        return
+    
+    # Пытаемся распознать число
+    try:
+        # Убираем все нецифровые символы, кроме минуса
+        clean_text = ''.join(filter(str.isdigit, text))
+        if clean_text:
+            number = int(clean_text)
+            await analyze_number(update, number)
+        else:
+            await update.message.reply_text("Пожалуйста, введите число!")
+    except ValueError:
+        await update.message.reply_text("Пожалуйста, введите корректное число!")
+
 # Функция для отправки предсказания
 async def send_prediction(update: Update, number: int, source: str = ""):
-    if 0 <= number <= 9:
+    if number in predictions:
         prediction = predictions[number]
         emojis = ["0️⃣", "1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"]
         
@@ -119,10 +156,6 @@ def get_advice(number: int) -> str:
 
 # Функция анализа числа
 async def analyze_number(update: Update, number: int):
-    if number < 0:
-        await update.message.reply_text("Пожалуйста, введите положительное число!")
-        return
-    
     if 0 <= number <= 9:
         await send_prediction(update, number)
     
@@ -164,92 +197,19 @@ async def analyze_number(update: Update, number: int):
         
         await update.message.reply_text(message, parse_mode='Markdown')
     
-    elif 100 <= number <= 999:
-        # Анализ трехзначного числа
-        hundreds = number // 100
-        tens = (number // 10) % 10
-        ones = number % 10
-        
-        message = f"🔢 *Анализ числа {number}*\n\n"
-        message += f"Состоит из цифр: *{hundreds}*, *{tens}* и *{ones}*\n\n"
-        
-        if hundreds in predictions:
-            message += f"*Сотни ({hundreds}):* {predictions[hundreds]}\n\n"
-        if tens in predictions:
-            message += f"*Десятки ({tens}):* {predictions[tens]}\n\n"
-        if ones in predictions:
-            message += f"*Единицы ({ones}):* {predictions[ones]}\n\n"
-        
-        # Сумма цифр
-        digit_sum = hundreds + tens + ones
-        message += f"*Сумма цифр:* {digit_sum}\n"
-        if digit_sum in predictions:
-            message += f"*Итоговое влияние:* {predictions[digit_sum]}"
-        elif digit_sum > 9:
-            # Если сумма больше 9, складываем еще раз
-            final_sum = digit_sum // 10 + digit_sum % 10
-            if final_sum in predictions:
-                message += f"*Итоговое влияние (после сокращения):* {predictions[final_sum]}"
-        
-        await update.message.reply_text(message, parse_mode='Markdown')
-    
     else:
         await update.message.reply_text(
-            "Число должно быть от 0 до 999.\n"
+            "Число должно быть от 0 до 99 или одним из особых чисел (11, 22, 33, 777).\n"
             "Попробуйте еще раз!",
             parse_mode='Markdown'
         )
-
-# Обработчик текстовых сообщений
-async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    text = update.message.text.strip()
-    
-    if text == "🔢 Погадать на цифре":
-        await update.message.reply_text("Введите цифру от 0 до 9:")
-        return
-    
-    elif text == "🎲 Случайное число":
-        number = random.randint(0, 9)
-        await send_prediction(update, number, "случайное")
-        return
-    
-    elif text == "📊 Анализ числа":
-        await update.message.reply_text("Введите число для подробного анализа (от 0 до 999):")
-        return
-    
-    elif text == "🌟 Особые числа":
-        special_info = "🌟 *Особые числа:*\n\n"
-        for num, desc in special_numbers.items():
-            special_info += f"*{num}*: {desc}\n\n"
-        special_info += "Эти числа считаются особенно сильными и несут особые вибрации."
-        await update.message.reply_text(special_info, parse_mode='Markdown')
-        return
-    
-    # Пытаемся распознать число
-    try:
-        # Убираем все нецифровые символы
-        clean_text = ''.join(filter(str.isdigit, text))
-        if clean_text:
-            number = int(clean_text)
-            await analyze_number(update, number)
-        else:
-            await update.message.reply_text("Пожалуйста, введите число!")
-    except ValueError as e:
-        logger.error(f"Error processing message: {e}")
-        await update.message.reply_text("Пожалуйста, введите корректное число!")
-    except Exception as e:
-        logger.error(f"Unexpected error: {e}")
-        await update.message.reply_text("Произошла ошибка. Попробуйте еще раз.")
 
 # Обработчик команды /number
 async def number_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         if context.args:
             number = int(context.args[0])
-            if 0 <= number <= 9:
-                await send_prediction(update, number, "выбранное")
-            else:
-                await update.message.reply_text("Пожалуйста, укажите цифру от 0 до 9!")
+            await send_prediction(update, number, "выбранное")
         else:
             await update.message.reply_text("Использование: /number <цифра от 0 до 9>")
     except ValueError:
@@ -275,7 +235,6 @@ def main():
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
     
     # Запускаем бота
-    logger.info("Бот запущен...")
     print("Бот запущен...")
     application.run_polling(allowed_updates=Update.ALL_TYPES)
 
